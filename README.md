@@ -450,3 +450,53 @@ with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(p, os.path.relpath(p, "/mnt/data"))
 print("已建立專案 ZIP：", zip_path)
 print("專案檔案數：", sum(len(n) for _,_,n in os.walk(root)))
+
+
+name: Weather Life Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'WeatherLife_V1_Android_Project.zip'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract Android project
+        run: |
+          mkdir -p extracted
+          unzip -q WeatherLife_V1_Android_Project.zip -d extracted
+          PROJECT_FILE=$(find extracted -name settings.gradle.kts -print -quit)
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "找不到 settings.gradle.kts"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
+
+      - name: Build debug APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Weather-Life-APK
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
